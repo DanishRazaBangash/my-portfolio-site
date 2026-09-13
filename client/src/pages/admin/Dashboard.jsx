@@ -9,6 +9,15 @@ import api from '@/lib/api'
 import { formatDate } from '@/lib/utils'
 import toast from 'react-hot-toast'
 
+/*
+ * Native <option> elements ignore the page's dark theme and fall back to the
+ * browser's default white popup with inherited white text — unreadable.
+ * `color-scheme: dark` on the <select> fixes the popup chrome in some
+ * browsers but not the per-option background reliably, so every option also
+ * gets an explicit dark background/light text pair directly.
+ */
+const optionStyle = { backgroundColor: '#171717', color: '#fff' }
+
 /* ── tiny markdown editor ── */
 function PostEditor({ post, onSave, onCancel }) {
   const [form, setForm] = useState(
@@ -69,10 +78,10 @@ function PostEditor({ post, onSave, onCancel }) {
       />
 
       <div className="flex items-center gap-3">
-        <select value={form.status} onChange={set('status')}
+        <select value={form.status} onChange={set('status')} style={{ colorScheme: 'dark' }}
           className="bg-white/05 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-white/40 transition-colors">
-          <option value="draft">Draft</option>
-          <option value="published">Published</option>
+          <option value="draft" style={optionStyle}>Draft</option>
+          <option value="published" style={optionStyle}>Published</option>
         </select>
         <button type="submit" disabled={loading}
           className="px-5 py-2.5 bg-white text-black text-sm font-semibold rounded-xl hover:bg-white/90 disabled:opacity-50 transition-colors">
@@ -422,9 +431,9 @@ function ProjectEditor({ project, onSave, onCancel }) {
       </div>
 
       <div className="grid sm:grid-cols-2 gap-4">
-        <select value={form.schemaType} onChange={set('schemaType')} className={selectCls}>
-          <option value="WebApplication">WebApplication (has a live URL)</option>
-          <option value="SoftwareSourceCode">SoftwareSourceCode (no live URL)</option>
+        <select value={form.schemaType} onChange={set('schemaType')} className={selectCls} style={{ colorScheme: 'dark' }}>
+          <option value="WebApplication" style={optionStyle}>WebApplication (has a live URL)</option>
+          <option value="SoftwareSourceCode" style={optionStyle}>SoftwareSourceCode (no live URL)</option>
         </select>
         {form.schemaType === 'WebApplication' && (
           <input placeholder="App category (e.g. DeveloperApplication)" value={form.appCategory} onChange={set('appCategory')} className={fieldCls} />
@@ -432,14 +441,14 @@ function ProjectEditor({ project, onSave, onCancel }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <select value={form.deployStatus} onChange={set('deployStatus')} className={selectCls}>
-          <option value="live">Live</option>
-          <option value="inactive">Inactive</option>
-          <option value="archived">Archived</option>
+        <select value={form.deployStatus} onChange={set('deployStatus')} className={selectCls} style={{ colorScheme: 'dark' }}>
+          <option value="live" style={optionStyle}>Live</option>
+          <option value="inactive" style={optionStyle}>Inactive</option>
+          <option value="archived" style={optionStyle}>Archived</option>
         </select>
-        <select value={form.publishStatus} onChange={set('publishStatus')} className={selectCls}>
-          <option value="draft">Draft</option>
-          <option value="published">Published</option>
+        <select value={form.publishStatus} onChange={set('publishStatus')} className={selectCls} style={{ colorScheme: 'dark' }}>
+          <option value="draft" style={optionStyle}>Draft</option>
+          <option value="published" style={optionStyle}>Published</option>
         </select>
         <button type="submit" disabled={loading}
           className="px-5 py-2.5 bg-white text-black text-sm font-semibold rounded-xl hover:bg-white/90 disabled:opacity-50 transition-colors">
