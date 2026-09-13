@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
-  PenSquare, Trash2, Eye, EyeOff, LogOut, Plus, X, CheckCircle, XCircle, MessageSquare, FileText,
+  PenSquare, Trash2, Eye, EyeOff, LogOut, Plus, X, CheckCircle, XCircle,
+  MessageSquare, FileText, Briefcase, ChevronUp, ChevronDown, ImagePlus,
 } from 'lucide-react'
 import api from '@/lib/api'
 import { formatDate } from '@/lib/utils'
@@ -230,6 +231,317 @@ function CommentsTab() {
   )
 }
 
+/* ── project editor ── */
+const emptyProject = () => ({
+  name: '', slug: '', tagline: '', summary: '', description: '',
+  screenshot: '', screenshotAlt: '', year: '', role: '',
+  tech: '', liveUrl: '', githubUrl: '',
+  deployStatus: 'live', publishStatus: 'draft', schemaType: 'WebApplication', appCategory: '',
+  highlights: [{ value: '', label: '' }],
+  sections: [{ heading: '', body: [''] }],
+})
+
+function ProjectEditor({ project, onSave, onCancel }) {
+  const [form, setForm] = useState(() =>
+    project
+      ? {
+          ...emptyProject(),
+          ...project,
+          tech: (project.tech || []).join(', '),
+          highlights: project.highlights?.length ? project.highlights : [{ value: '', label: '' }],
+          sections: project.sections?.length ? project.sections : [{ heading: '', body: [''] }],
+        }
+      : emptyProject()
+  )
+  const [loading, setLoading] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const fileInputRef = useRef(null)
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  const handleFileSelect = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    setUploading(true)
+    const body = new FormData()
+    body.append('image', file)
+    try {
+      // api.js sets a global JSON Content-Type — override it here so the
+      // browser sets the correct multipart boundary instead.
+      const { data } = await api.post('/uploads/image', body, { headers: { 'Content-Type': 'multipart/form-data' } })
+      setForm((f) => ({ ...f, screenshot: data.url }))
+      toast.success('Image uploaded.')
+    } catch {
+      toast.error('Upload failed.')
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
+  }
+
+  const updateHighlight = (i, key) => (e) =>
+    setForm((f) => ({ ...f, highlights: f.highlights.map((h, idx) => (idx === i ? { ...h, [key]: e.target.value } : h)) }))
+  const addHighlight = () => setForm((f) => ({ ...f, highlights: [...f.highlights, { value: '', label: '' }] }))
+  const removeHighlight = (i) => setForm((f) => ({ ...f, highlights: f.highlights.filter((_, idx) => idx !== i) }))
+
+  const updateSectionHeading = (si) => (e) =>
+    setForm((f) => ({ ...f, sections: f.sections.map((s, idx) => (idx === si ? { ...s, heading: e.target.value } : s)) }))
+  const updateParagraph = (si, pi) => (e) =>
+    setForm((f) => ({
+      ...f,
+      sections: f.sections.map((s, idx) =>
+        idx === si ? { ...s, body: s.body.map((p, pidx) => (pidx === pi ? e.target.value : p)) } : s
+      ),
+    }))
+  const addParagraph = (si) =>
+    setForm((f) => ({ ...f, sections: f.sections.map((s, idx) => (idx === si ? { ...s, body: [...s.body, ''] } : s)) }))
+  const removeParagraph = (si, pi) =>
+    setForm((f) => ({
+      ...f,
+      sections: f.sections.map((s, idx) => (idx === si ? { ...s, body: s.body.filter((_, pidx) => pidx !== pi) } : s)),
+    }))
+  const addSection = () => setForm((f) => ({ ...f, sections: [...f.sections, { heading: '', body: [''] }] }))
+  const removeSection = (si) => setForm((f) => ({ ...f, sections: f.sections.filter((_, idx) => idx !== si) }))
+
+  const save = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      const payload = {
+        ...form,
+        tech: form.tech ? form.tech.split(',').map((t) => t.trim()).filter(Boolean) : [],
+        slug: form.slug || form.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
+        highlights: form.highlights.filter((h) => h.value || h.label),
+        sections: form.sections
+          .filter((s) => s.heading || s.body.some(Boolean))
+          .map((s) => ({ ...s, body: s.body.filter(Boolean) })),
+      }
+      if (project?._id) {
+        await api.put(`/projects/${project._id}`, payload)
+        toast.success('Project updated.')
+      } else {
+        await api.post('/projects', payload)
+        toast.success('Project created.')
+      }
+      onSave()
+    } catch {
+      toast.error('Save failed.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fieldCls = 'w-full bg-white/05 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/25 outline-none focus:border-white/40 transition-colors'
+  const selectCls = 'bg-white/05 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-white/40 transition-colors'
+  const smallBtnCls = 'text-white/40 hover:text-white p-1 transition-colors'
+
+  return (
+    <motion.form
+      initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
+      onSubmit={save}
+      className="glass rounded-2xl p-7 space-y-5 mb-8"
+    >
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-white font-semibold">{project?._id ? 'Edit Project' : 'New Project'}</h3>
+        <button type="button" onClick={onCancel} className="text-white/40 hover:text-white">
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <input required placeholder="Name" value={form.name} onChange={set('name')} className={fieldCls} />
+        <input placeholder="Slug (auto-generated if empty)" value={form.slug} onChange={set('slug')} className={fieldCls} />
+      </div>
+      <input required placeholder="Tagline" value={form.tagline} onChange={set('tagline')} className={fieldCls} />
+      <textarea required rows={2} placeholder="Summary (shown on the project card)" value={form.summary} onChange={set('summary')} className={`${fieldCls} resize-y`} />
+      <textarea required rows={2} placeholder="Description (meta description, ~155 chars)" value={form.description} onChange={set('description')} className={`${fieldCls} resize-y`} />
+
+      {/* Screenshot */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-3">
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileSelect} ref={fileInputRef} className="hidden" />
+          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
+            className="flex items-center gap-2 px-4 py-2 glass text-white text-xs font-medium rounded-xl hover:bg-white/10 disabled:opacity-50 transition-colors">
+            <ImagePlus size={13} /> {uploading ? 'Uploading…' : 'Upload screenshot'}
+          </button>
+          {form.screenshot && (
+            <img src={form.screenshot} alt="" className="h-12 aspect-video object-cover rounded-lg border border-white/10" />
+          )}
+        </div>
+        <input placeholder="Or paste an image URL directly" value={form.screenshot} onChange={set('screenshot')} className={fieldCls} />
+        <input required placeholder="Screenshot alt text" value={form.screenshotAlt} onChange={set('screenshotAlt')} className={fieldCls} />
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <input placeholder="Year (e.g. 2026)" value={form.year} onChange={set('year')} className={fieldCls} />
+        <input placeholder="Role" value={form.role} onChange={set('role')} className={fieldCls} />
+      </div>
+      <input placeholder="Tech stack (comma-separated)" value={form.tech} onChange={set('tech')} className={fieldCls} />
+      <div className="grid sm:grid-cols-2 gap-4">
+        <input placeholder="Live URL" value={form.liveUrl} onChange={set('liveUrl')} className={fieldCls} />
+        <input placeholder="GitHub URL" value={form.githubUrl} onChange={set('githubUrl')} className={fieldCls} />
+      </div>
+
+      {/* Highlights */}
+      <div className="space-y-2">
+        <p className="text-xs uppercase tracking-widest text-white/30">Highlights</p>
+        {form.highlights.map((h, i) => (
+          <div key={i} className="flex gap-2">
+            <input placeholder="Value (e.g. 91.7%)" value={h.value} onChange={updateHighlight(i, 'value')} className={fieldCls} />
+            <input placeholder="Label" value={h.label} onChange={updateHighlight(i, 'label')} className={fieldCls} />
+            <button type="button" onClick={() => removeHighlight(i)} className={smallBtnCls}><X size={14} /></button>
+          </div>
+        ))}
+        <button type="button" onClick={addHighlight} className="flex items-center gap-1.5 text-xs text-white/50 hover:text-white transition-colors">
+          <Plus size={12} /> Add highlight
+        </button>
+      </div>
+
+      {/* Sections (write-up body) */}
+      <div className="space-y-3">
+        <p className="text-xs uppercase tracking-widest text-white/30">Write-up sections</p>
+        {form.sections.map((s, si) => (
+          <div key={si} className="glass rounded-xl p-4 space-y-2">
+            <div className="flex gap-2">
+              <input placeholder="Section heading" value={s.heading} onChange={updateSectionHeading(si)} className={fieldCls} />
+              <button type="button" onClick={() => removeSection(si)} className={`${smallBtnCls} hover:text-red-400`}><Trash2 size={14} /></button>
+            </div>
+            {s.body.map((para, pi) => (
+              <div key={pi} className="flex gap-2">
+                <textarea rows={3} placeholder="Paragraph" value={para} onChange={updateParagraph(si, pi)} className={`${fieldCls} resize-y`} />
+                <button type="button" onClick={() => removeParagraph(si, pi)} className={smallBtnCls}><X size={14} /></button>
+              </div>
+            ))}
+            <button type="button" onClick={() => addParagraph(si)} className="flex items-center gap-1.5 text-xs text-white/50 hover:text-white transition-colors">
+              <Plus size={12} /> Add paragraph
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={addSection} className="flex items-center gap-1.5 text-xs text-white/50 hover:text-white transition-colors">
+          <Plus size={12} /> Add section
+        </button>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <select value={form.schemaType} onChange={set('schemaType')} className={selectCls}>
+          <option value="WebApplication">WebApplication (has a live URL)</option>
+          <option value="SoftwareSourceCode">SoftwareSourceCode (no live URL)</option>
+        </select>
+        {form.schemaType === 'WebApplication' && (
+          <input placeholder="App category (e.g. DeveloperApplication)" value={form.appCategory} onChange={set('appCategory')} className={fieldCls} />
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <select value={form.deployStatus} onChange={set('deployStatus')} className={selectCls}>
+          <option value="live">Live</option>
+          <option value="inactive">Inactive</option>
+          <option value="archived">Archived</option>
+        </select>
+        <select value={form.publishStatus} onChange={set('publishStatus')} className={selectCls}>
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+        </select>
+        <button type="submit" disabled={loading}
+          className="px-5 py-2.5 bg-white text-black text-sm font-semibold rounded-xl hover:bg-white/90 disabled:opacity-50 transition-colors">
+          {loading ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </motion.form>
+  )
+}
+
+/* ── tab: projects ── */
+function ProjectsTab() {
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading]   = useState(true)
+  const [editing, setEditing]   = useState(null)
+  const [creating, setCreating] = useState(false)
+
+  const fetchProjects = () =>
+    api.get('/projects').then((r) => setProjects(r.data.projects || [])).finally(() => setLoading(false))
+
+  const load = () => {
+    setLoading(true)
+    fetchProjects()
+  }
+  useEffect(() => { fetchProjects() }, [])
+
+  const del = async (id) => {
+    if (!confirm('Delete this project?')) return
+    await api.delete(`/projects/${id}`)
+    toast.success('Deleted.')
+    load()
+  }
+
+  const toggleStatus = async (project) => {
+    await api.put(`/projects/${project._id}`, { publishStatus: project.publishStatus === 'published' ? 'draft' : 'published' })
+    load()
+  }
+
+  const reorder = async (project, direction) => {
+    const { data } = await api.put(`/projects/${project._id}/reorder`, { direction })
+    setProjects(data.projects || [])
+  }
+
+  const saved = () => { setEditing(null); setCreating(false); load() }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-white font-semibold">Projects</h2>
+        <button onClick={() => { setCreating(true); setEditing(null) }}
+          className="flex items-center gap-2 px-4 py-2 bg-white text-black text-xs font-medium rounded-xl hover:bg-white/90 transition-colors">
+          <Plus size={14} /> New Project
+        </button>
+      </div>
+
+      {creating && <ProjectEditor onSave={saved} onCancel={() => setCreating(false)} />}
+      {editing  && <ProjectEditor project={editing} onSave={saved} onCancel={() => setEditing(null)} />}
+
+      {loading ? (
+        <div className="space-y-3">
+          {[0,1,2].map((i) => <div key={i} className="glass rounded-2xl h-16 animate-pulse" />)}
+        </div>
+      ) : projects.length === 0 ? (
+        <p className="text-white/30 text-sm text-center py-12">No projects yet.</p>
+      ) : (
+        <div className="space-y-3">
+          {projects.map((project, i) => (
+            <div key={project._id} className="glass rounded-2xl px-5 py-4 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-white text-sm font-medium truncate">{project.name}</p>
+                <p className="text-white/35 text-xs mt-0.5 truncate">{project.tagline}</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className={`text-[10px] px-2 py-0.5 rounded-full mr-1 ${project.publishStatus === 'published' ? 'bg-white/15 text-white/80' : 'bg-white/06 text-white/35'}`}>
+                  {project.publishStatus}
+                </span>
+                <button onClick={() => reorder(project, 'up')} disabled={i === 0}
+                  className="text-white/40 hover:text-white disabled:opacity-20 disabled:hover:text-white/40 p-1 transition-colors">
+                  <ChevronUp size={14} />
+                </button>
+                <button onClick={() => reorder(project, 'down')} disabled={i === projects.length - 1}
+                  className="text-white/40 hover:text-white disabled:opacity-20 disabled:hover:text-white/40 p-1 transition-colors">
+                  <ChevronDown size={14} />
+                </button>
+                <button onClick={() => toggleStatus(project)} title="Toggle publish" className="text-white/40 hover:text-white p-1 transition-colors">
+                  {project.publishStatus === 'published' ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+                <button onClick={() => { setEditing(project); setCreating(false) }} className="text-white/40 hover:text-white p-1 transition-colors">
+                  <PenSquare size={14} />
+                </button>
+                <button onClick={() => del(project._id)} className="text-white/40 hover:text-red-400 p-1 transition-colors">
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /* ── main dashboard ── */
 export default function AdminDashboard() {
   const navigate = useNavigate()
@@ -263,6 +575,7 @@ export default function AdminDashboard() {
         <div className="flex gap-2 mb-8">
           {[
             { id: 'posts',    label: 'Posts',    icon: FileText },
+            { id: 'projects', label: 'Projects', icon: Briefcase },
             { id: 'comments', label: 'Comments', icon: MessageSquare },
           ].map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setTab(id)}
@@ -273,6 +586,7 @@ export default function AdminDashboard() {
         </div>
 
         {tab === 'posts'    && <PostsTab />}
+        {tab === 'projects' && <ProjectsTab />}
         {tab === 'comments' && <CommentsTab />}
       </div>
     </div>
