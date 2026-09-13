@@ -49,17 +49,3 @@ export const PROFILES = {
 }
 
 export const SAME_AS = Object.values(PROFILES)
-
-/**
- * Live project deployments on project subdomains.
- *
- * Google treats a subdomain as a largely separate site, so these do not lift
- * danishraza.dev's own rankings. Their value is that each one is another
- * indexed property attributed back to the same Person `@id` — and that only
- * works if the subdomain links home and names the author.
- *
- * Defined in lib/projects.js and re-exported here: that module is the catalogue
- * the server also reads, so the URLs live there and this stays the one import
- * path components already know.
- */
-export { PROJECT_URLS as PROJECTS } from './projects.js'

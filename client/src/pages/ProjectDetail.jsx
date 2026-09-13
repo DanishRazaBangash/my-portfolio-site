@@ -1,13 +1,14 @@
+import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react'
 import { GitHubIcon } from '@/components/shared/SocialIcons'
+import api from '@/lib/api'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import SEOMeta from '@/components/shared/SEOMeta'
 import AuthorBio from '@/components/shared/AuthorBio'
 import NotFound from '@/pages/NotFound'
-import { getProject, getAdjacentProjects } from '@/lib/projects'
 import { projectDetailGraph } from '@/lib/projectSchema'
 import { BASE_URL, PERSON_ID, WEBSITE_ID } from '@/lib/seo'
 
@@ -41,13 +42,39 @@ function AdjacentLink({ project, direction }) {
 
 export default function ProjectDetail() {
   const { slug } = useParams()
-  const project = getProject(slug)
+  /*
+   * One state object tagged with the slug it describes, so `loading` is
+   * derived rather than toggled — same pattern as BlogPost.jsx. Closes a
+   * stale-response race: navigating between projects could otherwise land an
+   * older response after a newer one under the wrong URL.
+   */
+  const [data, setData] = useState({ slug: null, project: null, prev: null, next: null, failed: false })
 
-  // The catalogue is static, so an unknown slug is knowable immediately —
-  // no loading state, and the server returns a real 404 for the same URL.
-  if (!project) return <NotFound />
+  useEffect(() => {
+    let cancelled = false
+    api.get(`/projects/${slug}`)
+      .then((r) => {
+        if (!cancelled) setData({ slug, project: r.data.project, prev: r.data.prev, next: r.data.next, failed: false })
+      })
+      .catch(() => {
+        if (!cancelled) setData({ slug, project: null, prev: null, next: null, failed: true })
+      })
+    return () => { cancelled = true }
+  }, [slug])
 
-  const { prev, next } = getAdjacentProjects(slug)
+  const loading  = data.slug !== slug
+  const notFound = !loading && data.failed
+  const { project, prev, next } = data
+
+  if (loading) return (
+    <><Navbar />
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+      </div>
+    </>
+  )
+
+  if (notFound) return <NotFound />
 
   return (
     <>
@@ -57,9 +84,9 @@ export default function ProjectDetail() {
         // it pushes them past what Google will display. Matches server.js.
         exactTitle={`${project.name} — ${project.tagline}`}
         description={project.description}
-        image={`${BASE_URL}${project.screenshot}`}
+        image={project.screenshot.startsWith('http') ? project.screenshot : `${BASE_URL}${project.screenshot}`}
         path={`/projects/${project.slug}`}
-        graph={projectDetailGraph(project.slug, {
+        graph={projectDetailGraph(project, {
           domain: BASE_URL, personId: PERSON_ID, siteId: WEBSITE_ID,
         })}
       />

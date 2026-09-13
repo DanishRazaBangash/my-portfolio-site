@@ -1,8 +1,8 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useInView } from 'framer-motion'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
-import { PROJECTS_LIST } from '@/lib/projects'
+import api from '@/lib/api'
 
 /*
  * Home-page index of the project catalogue — names and one line each, nothing
@@ -12,10 +12,24 @@ import { PROJECTS_LIST } from '@/lib/projects'
  * This used to be a card grid whose detail lived in a modal. A modal has no URL,
  * so none of that writing could be linked, shared or indexed; every row here is
  * a real <Link> to a real page instead.
+ *
+ * Projects are admin-managed now, so this list is fetched rather than
+ * bundled at build time — a real, accepted latency tradeoff on the site's
+ * highest-traffic route. Crawlers are unaffected: server.js still injects the
+ * full project graph into the homepage's JSON-LD synchronously.
  */
 export default function Projects() {
   const ref = useRef(null)
   const inView = useInView(ref, { once: true, margin: '-80px' })
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api.get('/projects')
+      .then((r) => setProjects(r.data.projects || []))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
 
   return (
     <section id="projects" className="py-16 md:py-28 px-6">
@@ -29,12 +43,21 @@ export default function Projects() {
           <p className="text-xs tracking-widest uppercase text-white/30 mb-3">What I've built</p>
           <h2 className="text-3xl sm:text-4xl font-bold text-gradient mb-4">Projects</h2>
           <p className="text-white/50 text-sm max-w-lg">
-            Four shipped products, each live and each with a full write-up.
+            Shipped products, each live and each with a full write-up.
           </p>
         </motion.div>
 
+        {loading ? (
+          <ul className="border-b border-white/08">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="border-t border-white/08 py-5 sm:py-6">
+                <div className="h-5 w-1/3 bg-white/06 rounded animate-pulse" />
+              </li>
+            ))}
+          </ul>
+        ) : (
         <ul className="border-b border-white/08">
-          {PROJECTS_LIST.map((p, i) => (
+          {projects.map((p, i) => (
             <motion.li
               key={p.slug}
               initial={{ opacity: 0, y: 16 }}
@@ -70,6 +93,7 @@ export default function Projects() {
             </motion.li>
           ))}
         </ul>
+        )}
 
         <motion.div
           initial={{ opacity: 0 }}

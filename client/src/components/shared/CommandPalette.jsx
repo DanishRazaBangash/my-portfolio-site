@@ -1,25 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Search, Home, User, Briefcase, BookOpen, Mail, ExternalLink, LayoutGrid } from 'lucide-react'
-import { PROJECTS_LIST } from '@/lib/projects'
+import api from '@/lib/api'
 import { motion, AnimatePresence } from 'framer-motion'
 
-const commands = [
+const navCommands = [
   { id: 'home',     label: 'Home',          icon: Home,        action: 'scroll', target: '#hero' },
   { id: 'about',    label: 'About',         icon: User,        action: 'scroll', target: '#about' },
   { id: 'projects', label: 'Projects',      icon: Briefcase,   action: 'route',  target: '/projects' },
   { id: 'blog',     label: 'Blog',          icon: BookOpen,    action: 'route',  target: '/blog' },
   { id: 'contact',  label: 'Contact',       icon: Mail,        action: 'scroll', target: '#contact' },
-  // Every project is reachable by name, so Ctrl+K jumps straight to one
-  // instead of stopping at the index page.
-  ...PROJECTS_LIST.map((p) => ({
-    id: `project-${p.slug}`,
-    label: p.name,
-    hint: p.tagline,
-    icon: LayoutGrid,
-    action: 'route',
-    target: `/projects/${p.slug}`,
-  })),
+]
+
+const linkCommands = [
   { id: 'github',   label: 'GitHub →',      icon: ExternalLink, action: 'link', target: 'https://github.com/danishrazabangash' },
   { id: 'linkedin', label: 'LinkedIn →',    icon: ExternalLink, action: 'link', target: 'https://linkedin.com/in/danish-raza-bangash' },
 ]
@@ -35,6 +28,28 @@ export default function CommandPalette() {
   const [cursor, setCursor] = useState({ query: '', index: 0 })
   const navigate = useNavigate()
   const location = useLocation()
+
+  // Projects are admin-managed now, so this fetches once on mount rather than
+  // reading a bundled catalogue — CommandPalette is mounted on every route.
+  const [projects, setProjects] = useState([])
+  useEffect(() => {
+    api.get('/projects').then((r) => setProjects(r.data.projects || [])).catch(() => {})
+  }, [])
+
+  // Every project is reachable by name, so Ctrl+K jumps straight to one
+  // instead of stopping at the index page.
+  const commands = [
+    ...navCommands,
+    ...projects.map((p) => ({
+      id: `project-${p.slug}`,
+      label: p.name,
+      hint: p.tagline,
+      icon: LayoutGrid,
+      action: 'route',
+      target: `/projects/${p.slug}`,
+    })),
+    ...linkCommands,
+  ]
 
   const filtered = query
     ? commands.filter((c) => `${c.label} ${c.hint || ''}`.toLowerCase().includes(query.toLowerCase()))

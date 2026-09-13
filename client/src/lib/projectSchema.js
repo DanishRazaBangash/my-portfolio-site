@@ -7,12 +7,11 @@
  * copies carry byte-identical @ids: matching @ids merge into a single entity,
  * while differing ones create competing duplicates of the same product.
  *
- * The caller supplies the identity constants because the server and the client
- * each already hold their own copy of them.
- *
- * Same constraints as projects.js — plain ESM, no dependencies, no JSX.
+ * Projects live in Mongo now, so every builder below takes the already-fetched
+ * project object/array as a parameter instead of reading a static catalogue —
+ * the caller (server.js after its own query, or a page after its own api.get)
+ * already has the data in hand. Plain ESM, no dependencies, no JSX.
  */
-import { PROJECTS_LIST, getProject } from './projects.js'
 
 /** Stable @id for a project, identical on the home page, the index and its own
  *  page. Everything else keys off this. */
@@ -41,11 +40,13 @@ export function projectNode(p, { domain, personId }, { detailed = false } = {}) 
   }
   if (!detailed) return node
 
+  const image = p.screenshot.startsWith('http') ? p.screenshot : `${domain}${p.screenshot}`
+
   node.alternateName = `${p.name} — ${p.tagline}`
   node.description = p.description
-  node.image = `${domain}${p.screenshot}`
-  node.screenshot = `${domain}${p.screenshot}`
-  node.dateModified = p.updated
+  node.image = image
+  node.screenshot = image
+  node.dateModified = p.updatedAt
   node.sameAs = [p.liveUrl, p.githubUrl].filter(Boolean)
   if (p.githubUrl) node.codeRepository = p.githubUrl
   if (p.tech?.length) node.keywords = p.tech.join(', ')
@@ -61,12 +62,12 @@ export function projectNode(p, { domain, personId }, { detailed = false } = {}) 
 }
 
 /** Every project, identifying subset — for the home page's graph. */
-export function allProjectNodes(ids) {
-  return PROJECTS_LIST.map((p) => projectNode(p, ids))
+export function allProjectNodes(projects, ids) {
+  return projects.map((p) => projectNode(p, ids))
 }
 
-/** Graph for /projects. */
-export function projectsIndexGraph({ domain, personId, siteId, title, description }) {
+/** Graph for /projects. `projects` is the fetched, published list. */
+export function projectsIndexGraph(projects, { domain, personId, siteId, title, description }) {
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -85,8 +86,8 @@ export function projectsIndexGraph({ domain, personId, siteId, title, descriptio
       {
         '@type': 'ItemList',
         '@id': `${domain}/projects#list`,
-        numberOfItems: PROJECTS_LIST.length,
-        itemListElement: PROJECTS_LIST.map((p, i) => ({
+        numberOfItems: projects.length,
+        itemListElement: projects.map((p, i) => ({
           '@type': 'ListItem',
           position: i + 1,
           url: `${domain}/projects/${p.slug}`,
@@ -101,16 +102,17 @@ export function projectsIndexGraph({ domain, personId, siteId, title, descriptio
           { '@type': 'ListItem', position: 2, name: 'Projects' },
         ],
       },
-      ...allProjectNodes({ domain, personId }),
+      ...allProjectNodes(projects, { domain, personId }),
     ],
   }
 }
 
-/** Graph for /projects/:slug. Returns null for an unknown slug. */
-export function projectDetailGraph(slug, { domain, personId, siteId }) {
-  const p = getProject(slug)
+/** Graph for /projects/:slug. `p` is the already-fetched project object;
+ *  returns null if it's falsy so call sites keep their existing 404 branch. */
+export function projectDetailGraph(p, { domain, personId, siteId }) {
   if (!p) return null
   const pageUrl = `${domain}/projects/${p.slug}`
+  const image = p.screenshot.startsWith('http') ? p.screenshot : `${domain}${p.screenshot}`
 
   return {
     '@context': 'https://schema.org',
@@ -126,14 +128,14 @@ export function projectDetailGraph(slug, { domain, personId, siteId }) {
         primaryImageOfPage: { '@id': `${pageUrl}#image` },
         mainEntity: { '@id': projectId(domain, p.slug) },
         breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
-        dateModified: p.updated,
+        dateModified: p.updatedAt,
         author: { '@id': personId },
       },
       {
         '@type': 'ImageObject',
         '@id': `${pageUrl}#image`,
-        url: `${domain}${p.screenshot}`,
-        contentUrl: `${domain}${p.screenshot}`,
+        url: image,
+        contentUrl: image,
         width: 1200,
         height: 675,
         caption: p.screenshotAlt,

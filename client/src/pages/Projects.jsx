@@ -1,19 +1,20 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowUpRight, ArrowRight } from 'lucide-react'
+import api from '@/lib/api'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import SEOMeta from '@/components/shared/SEOMeta'
-import { PROJECTS_LIST } from '@/lib/projects'
 import { projectsIndexGraph } from '@/lib/projectSchema'
 import { FULL_NAME, BASE_URL, PERSON_ID, WEBSITE_ID } from '@/lib/seo'
 
 const TITLE = `Projects by ${FULL_NAME} — AI, RAG & Full-Stack Builds`
 
 // Kept under ~160 characters so Google renders it whole rather than clipping
-// mid-sentence. server.js must state this verbatim.
-const DESCRIPTION =
-  `Four shipped products by ${FULL_NAME} — an AI chatbot platform, an AI football companion, ` +
+// mid-sentence. server.js derives this the same way — the two must not drift.
+const description = (count) =>
+  `${count} shipped product${count === 1 ? '' : 's'} by ${FULL_NAME} — an AI chatbot platform, an AI football companion, ` +
   'a 21-tool developer toolbox and an AI-agent ticketing app.'
 
 function ProjectCard({ project, index }) {
@@ -102,6 +103,18 @@ function ProjectCard({ project, index }) {
 }
 
 export default function Projects() {
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api.get('/projects')
+      .then((r) => setProjects(r.data.projects || []))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+
+  const DESCRIPTION = description(projects.length || 4)
+
   return (
     <>
       <SEOMeta
@@ -111,10 +124,10 @@ export default function Projects() {
         exactTitle={TITLE}
         description={DESCRIPTION}
         path="/projects"
-        graph={projectsIndexGraph({
+        graph={projects.length ? projectsIndexGraph(projects, {
           domain: BASE_URL, personId: PERSON_ID, siteId: WEBSITE_ID,
           title: TITLE, description: DESCRIPTION,
-        })}
+        }) : undefined}
       />
       <Navbar />
       <main className="min-h-screen pt-28 md:pt-10 pb-20 md:pb-32 px-6">
@@ -136,7 +149,7 @@ export default function Projects() {
               </span>
             </h1>
             <p className="text-white/50 text-sm max-w-xl leading-relaxed">
-              Four products I designed, built and deployed — each one live, each with a write-up on
+              Products I designed, built and deployed — each one live, each with a write-up on
               the architecture behind it. More on the{' '}
               <Link
                 to="/"
@@ -149,11 +162,19 @@ export default function Projects() {
             </p>
           </motion.div>
 
-          <div className="grid sm:grid-cols-2 gap-4 sm:gap-5">
-            {PROJECTS_LIST.map((p, i) => (
-              <ProjectCard key={p.slug} project={p} index={i} />
-            ))}
-          </div>
+          {loading ? (
+            <div className="grid sm:grid-cols-2 gap-4 sm:gap-5">
+              {[0, 1].map((i) => (
+                <div key={i} className="glass rounded-2xl aspect-4/5 sm:aspect-square animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-4 sm:gap-5">
+              {projects.map((p, i) => (
+                <ProjectCard key={p.slug} project={p} index={i} />
+              ))}
+            </div>
+          )}
         </div>
       </main>
       <Footer />
