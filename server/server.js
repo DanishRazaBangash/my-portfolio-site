@@ -12,13 +12,10 @@ import authRoutes    from './routes/auth.js'
 import postRoutes    from './routes/posts.js'
 import commentRoutes from './routes/comments.js'
 import contactRoutes from './routes/contact.js'
+import projectRoutes from './routes/projects.js'
+import uploadRoutes  from './routes/uploads.js'
 import Post from './models/Post.js'
-/*
- * The project catalogue is a static module rather than a collection, so these
- * routes resolve with no database round-trip: no transient 503, and no reliance
- * on Googlebot being allowed to fetch /api in order to render the page.
- */
-import { PROJECTS_LIST, getProject } from '../client/src/lib/projects.js'
+import Project from './models/Project.js'
 import { projectsIndexGraph, projectDetailGraph, allProjectNodes } from '../client/src/lib/projectSchema.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -66,6 +63,8 @@ const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5 })
 app.use('/api/auth',     authRoutes)
 app.use('/api/posts',    postRoutes)
 app.use('/api/comments', commentRoutes)
+app.use('/api/projects', projectRoutes)
+app.use('/api/uploads',  uploadRoutes)
 app.use('/api/contact',  contactLimiter, contactRoutes)
 
 app.get('/api/health', (_, res) => res.json({ ok: true }))
@@ -87,6 +86,28 @@ const DEF_IMG   = `${DOMAIN}/og-image.png`
 /* Passed to the shared builders in client/src/lib/projectSchema.js so the
  * server-injected graph and the one React re-emits use identical @ids. */
 const SCHEMA_IDS = { domain: DOMAIN, personId: PERSON_ID, siteId: SITE_ID }
+
+/*
+ * Projects now live in Mongo, but this list is read on every single page
+ * request (the homepage's JSON-LD includes every project), not just
+ * /projects* ones — and the sitemap handler needs it too. A short TTL cache
+ * keeps both from hitting the DB on every crawl. There's no invalidation hook
+ * from the admin routes, so an edit can take up to 60s to show up here — an
+ * accepted tradeoff for a single-instance, low-traffic personal site.
+ */
+const PROJECTS_CACHE_TTL = 60_000
+let projectsCache = { data: null, expires: 0 }
+
+async function getPublishedProjects() {
+  if (projectsCache.data && Date.now() < projectsCache.expires) return projectsCache.data
+  const projects = await Project.find({ publishStatus: 'published' }).sort({ order: 1 }).lean()
+  projectsCache = { data: projects, expires: Date.now() + PROJECTS_CACHE_TTL }
+  return projects
+}
+
+// A project's screenshot is either an already-absolute Cloudinary URL or a
+// legacy site-relative path (the 4 migrated entries) that still needs DOMAIN.
+const absoluteImage = (screenshot) => (screenshot.startsWith('http') ? screenshot : `${DOMAIN}${screenshot}`)
 
 // Escape special HTML characters so injected values can't break the document
 function escHtml(s) {
@@ -137,14 +158,17 @@ function injectMeta(template, { title, description, url, image, ogType, extraHea
 
 const ldScript = (obj) => `<script type="application/ld+json">${JSON.stringify(obj)}</script>`
 
-/* Projects are file-backed, so their sitemap entries need no database — which
- * is what lets the handler below still answer if the post query fails. */
-const projectSitemapEntries = () => {
-  const latest = PROJECTS_LIST.reduce((acc, p) => (p.updated > acc ? p.updated : acc), PROJECTS_LIST[0].updated)
+// Projects now live in Mongo; lastmod is derived from each doc's real
+// updatedAt rather than stamped "today", same discipline as the blog below.
+const projectSitemapEntries = async () => {
+  const projects = await getPublishedProjects()
+  if (projects.length === 0) return []
+  const day = (d) => new Date(d).toISOString().split('T')[0]
+  const latest = projects.reduce((acc, p) => (new Date(p.updatedAt) > new Date(acc) ? p.updatedAt : acc), projects[0].updatedAt)
   return [
-    `  <url><loc>${DOMAIN}/projects</loc><lastmod>${latest}</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>`,
-    ...PROJECTS_LIST.map((p) =>
-      `  <url><loc>${DOMAIN}/projects/${p.slug}</loc><lastmod>${p.updated}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>`),
+    `  <url><loc>${DOMAIN}/projects</loc><lastmod>${day(latest)}</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>`,
+    ...projects.map((p) =>
+      `  <url><loc>${DOMAIN}/projects/${p.slug}</loc><lastmod>${day(p.updatedAt)}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>`),
   ]
 }
 
@@ -172,17 +196,23 @@ app.get('/sitemap.xml', async (req, res) => {
     )
     res.setHeader('Content-Type', 'application/xml')
     res.setHeader('Cache-Control', 'public, max-age=3600')
-    res.send(sitemapXml([...staticEntries, ...projectSitemapEntries(), ...postEntries]))
+    res.send(sitemapXml([...staticEntries, ...(await projectSitemapEntries()), ...postEntries]))
   } catch (err) {
     console.error('Sitemap error:', err)
     // A sitemap missing only its blog posts is far better than a 500, which
-    // tells Google nothing about the site at all — and none of the entries
-    // below needed the database in the first place.
+    // tells Google nothing about the site at all.
     const day = new Date().toISOString().split('T')[0]
+    let projectEntries = []
+    try {
+      projectEntries = await projectSitemapEntries()
+    } catch {
+      // Both queries down: fall back to a static-only sitemap rather than a
+      // second unhandled error.
+    }
     res.setHeader('Content-Type', 'application/xml')
     res.status(200).send(sitemapXml([
       `  <url><loc>${DOMAIN}/</loc><lastmod>${day}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
-      ...projectSitemapEntries(),
+      ...projectEntries,
     ]))
   }
 })
@@ -318,7 +348,7 @@ if (isProd) {
            * page; these carry the same @id with the identifying subset, so the
            * two mentions merge rather than compete.
            */
-          ...allProjectNodes(SCHEMA_IDS),
+          ...allProjectNodes(await getPublishedProjects(), SCHEMA_IDS),
         ],
       })
 
@@ -356,33 +386,40 @@ if (isProd) {
 
     } else if (pathname === '/projects') {
       status = 200
+      const publishedProjects = await getPublishedProjects()
       // Name sits inside the phrase rather than as a trailing suffix — Google
       // strips a matching "— Site Name" tail, which is what collapsed /blog's
       // title down to a bare "Blog".
       meta.title       = `Projects by ${SITE} — AI, RAG & Full-Stack Builds`
       // Under ~160 chars so Google renders it whole. client/src/pages/Projects.jsx
-      // states this verbatim — the two copies must not drift.
-      meta.description = `Four shipped products by ${SITE} — an AI chatbot platform, an AI football companion, a 21-tool developer toolbox and an AI-agent ticketing app.`
-      meta.extraHead   = ldScript(projectsIndexGraph({
+      // derives this the same way — the two copies must not drift.
+      meta.description = `${publishedProjects.length} shipped products by ${SITE} — an AI chatbot platform, an AI football companion, a 21-tool developer toolbox and an AI-agent ticketing app.`
+      meta.extraHead   = ldScript(projectsIndexGraph(publishedProjects, {
         ...SCHEMA_IDS,
         title: meta.title,
         description: meta.description,
       }))
 
     } else if (pathname.startsWith('/projects/')) {
-      // Static catalogue: an unknown slug is knowable immediately, so it falls
-      // through to the genuine 404 below instead of a soft 200.
-      const project = getProject(pathname.slice('/projects/'.length))
-      if (project) {
-        status = 200
-        // Deliberately no "— Danish Raza Bangash" suffix. These titles already
-        // run 45–58 characters; appending the site name pushes them past the
-        // ~60 Google will render, and it prints the site name on its own line
-        // anyway. SEOMeta's exactTitle for this route must match.
-        meta.title       = `${project.name} — ${project.tagline}`
-        meta.description = project.description
-        meta.image       = `${DOMAIN}${project.screenshot}`
-        meta.extraHead   = ldScript(projectDetailGraph(project.slug, SCHEMA_IDS))
+      const slug = pathname.slice('/projects/'.length)
+      try {
+        const project = await Project.findOne({ slug, publishStatus: 'published' }).lean()
+        if (project) {
+          status = 200
+          // Deliberately no "— Danish Raza Bangash" suffix. These titles already
+          // run 45–58 characters; appending the site name pushes them past the
+          // ~60 Google will render, and it prints the site name on its own line
+          // anyway. SEOMeta's exactTitle for this route must match.
+          meta.title       = `${project.name} — ${project.tagline}`
+          meta.description = project.description
+          meta.image       = absoluteImage(project.screenshot)
+          meta.extraHead   = ldScript(projectDetailGraph(project, SCHEMA_IDS))
+        }
+      } catch (err) {
+        console.error('SSR meta error for', slug, err.message)
+        // Never crash the request — but don't claim 200 for a page we couldn't
+        // resolve either, or a transient DB blip turns into an indexed empty page.
+        status = 503
       }
 
     } else if (pathname.startsWith('/admin')) {
