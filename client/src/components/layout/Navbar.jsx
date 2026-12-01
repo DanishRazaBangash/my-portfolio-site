@@ -3,15 +3,19 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Menu, X, Command } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import ThemeToggle from '@/components/shared/ThemeToggle'
+import { LEARN_URL } from '@/lib/seo'
 
 // isRoute marks a real page rather than a section anchor on the home page.
 // Previously this was inferred with href.startsWith('/blog'), which only held
 // while /blog was the single non-anchor destination.
+// isExternal renders a plain <a> with rel="me": Learn is a second site by the
+// same person, and rel="me" is what lets it confirm that link back.
 const navLinks = [
   { label: 'About',    href: '/#about' },
   { label: 'Skills',   href: '/#skills' },
   { label: 'Projects', href: '/projects', isRoute: true },
   { label: 'Blog',     href: '/blog',     isRoute: true },
+  { label: 'Learn',    href: LEARN_URL,   isExternal: true },
   { label: 'Contact',  href: '/#contact' },
 ]
 
@@ -61,7 +65,17 @@ export default function Navbar() {
         {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-1">
           {navLinks.map((l) =>
-            l.isRoute ? (
+            l.isExternal ? (
+              <a
+                key={l.href}
+                href={l.href}
+                target="_blank"
+                rel="me noopener"
+                className="px-3 py-1.5 text-sm text-white/60 hover:text-white rounded-lg hover:bg-white/05 transition-colors"
+              >
+                {l.label}
+              </a>
+            ) : l.isRoute ? (
               <Link
                 key={l.href}
                 to={l.href}
@@ -124,7 +138,18 @@ export default function Navbar() {
             className="md:hidden mx-4 mt-2 glass rounded-2xl p-4 flex flex-col gap-1"
           >
             {navLinks.map((l) =>
-              l.isRoute ? (
+              l.isExternal ? (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  target="_blank"
+                  rel="me noopener"
+                  onClick={() => setMobileOpen(false)}
+                  className="px-3 py-2.5 text-sm text-white/70 hover:text-white rounded-lg hover:bg-white/05 transition-colors"
+                >
+                  {l.label}
+                </a>
+              ) : l.isRoute ? (
                 <Link
                   key={l.href}
                   to={l.href}

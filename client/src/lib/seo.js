@@ -49,3 +49,14 @@ export const PROFILES = {
 }
 
 export const SAME_AS = Object.values(PROFILES)
+
+/**
+ * "Learn with Danish" — a second site by the same person. index.html declares
+ * it as a WebSite whose author is PERSON_ID, and the learn site uses that same
+ * @id, which is what ties the two sites to one entity. The visible rel="me"
+ * links in the nav and footer back that claim up.
+ *
+ * As a project it is managed like the others, in Mongo (slug
+ * "learn-with-danish", seeded by server/config/seedProjects.js).
+ */
+export const LEARN_URL = 'https://learn.danishraza.dev'

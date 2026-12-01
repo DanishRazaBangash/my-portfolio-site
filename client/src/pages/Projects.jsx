@@ -14,8 +14,8 @@ const TITLE = `Projects by ${FULL_NAME} — AI, RAG & Full-Stack Builds`
 // Kept under ~160 characters so Google renders it whole rather than clipping
 // mid-sentence. server.js derives this the same way — the two must not drift.
 const description = (count) =>
-  `${count} shipped product${count === 1 ? '' : 's'} by ${FULL_NAME} — an AI chatbot platform, an AI football companion, ` +
-  'a 21-tool developer toolbox and an AI-agent ticketing app.'
+  `${count} shipped product${count === 1 ? '' : 's'} by ${FULL_NAME} — an AI chatbot platform, an AI football app, ` +
+  'a 21-tool dev toolbox, an AI ticketing app and an interview-prep site.'
 
 function ProjectCard({ project, index }) {
   const isFirst = index === 0
@@ -113,7 +113,7 @@ export default function Projects() {
       .finally(() => setLoading(false))
   }, [])
 
-  const DESCRIPTION = description(projects.length || 4)
+  const DESCRIPTION = description(projects.length || 5)
 
   return (
     <>

@@ -1,0 +1,7 @@
+# https://danishraza.dev — Danish Raza Bangash
+# RFC 9116 — https://www.rfc-editor.org/rfc/rfc9116
+
+Contact: mailto:danishrazabangash@gmail.com
+Expires: 2027-09-14T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://danishraza.dev/.well-known/security.txt

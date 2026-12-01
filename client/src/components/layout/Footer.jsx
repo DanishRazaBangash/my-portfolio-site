@@ -1,7 +1,7 @@
 import { Mail } from 'lucide-react'
 import { GitHubIcon, LinkedInIcon, DevToIcon, YouTubeIcon, InstagramIcon, FacebookIcon } from '@/components/shared/SocialIcons'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FULL_NAME, ROLE, LOCATION, EMAIL, PROFILES } from '@/lib/seo'
+import { FULL_NAME, ROLE, LOCATION, EMAIL, PROFILES, LEARN_URL } from '@/lib/seo'
 
 /*
  * Every profile listed in Person.sameAs also appears here as a real outbound
@@ -44,6 +44,7 @@ export default function Footer() {
           <button onClick={() => scrollTo('#about')}    className="hover:text-white transition-colors">About</button>
           <Link to="/projects"                          className="hover:text-white transition-colors">Projects</Link>
           <Link to="/blog"                              className="hover:text-white transition-colors">Blog</Link>
+          <a href={LEARN_URL} target="_blank" rel="me noopener" className="hover:text-white transition-colors">Learn</a>
           <button onClick={() => scrollTo('#contact')}  className="hover:text-white transition-colors">Contact</button>
         </nav>
 
