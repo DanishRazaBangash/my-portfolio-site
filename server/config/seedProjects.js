@@ -263,6 +263,66 @@ const projects = [
     publishStatus: 'published',
     deployStatus: 'live',
   },
+  {
+    slug: 'learn-with-danish',
+    name: 'Learn with Danish',
+    tagline: 'Free MERN & PERN Interview Prep',
+    summary: 'Free interview prep for the MERN and PERN stack in simple English: 9 guides, 240+ pages of topics, interview questions, quizzes, diagrams and a SQL lab that runs in the browser.',
+    description: 'Learn with Danish is free MERN and PERN interview prep by Danish Raza Bangash: 9 guides, quizzes, diagrams and a PostgreSQL lab that runs in your browser.',
+    screenshot: '/projects/learn-with-danish.webp',
+    screenshotAlt: 'Learn with Danish — free MERN and PERN interview prep guides written by Danish Raza Bangash',
+    year: '2026',
+    role: 'Solo — wrote every guide, designed the site and built it',
+    tech: ['Astro', 'TypeScript', 'Markdown', 'Vercel'],
+    liveUrl: 'https://learn.danishraza.dev/',
+    highlights: [
+      { value: '9', label: 'interview guides' },
+      { value: '240+', label: 'pages of topics' },
+      { value: '15', label: 'SQL lab challenges' },
+      { value: 'WASM', label: 'PostgreSQL in the browser' },
+    ],
+    schemaType: 'WebApplication',
+    appCategory: 'EducationalApplication',
+    sections: [
+      {
+        heading: 'Overview',
+        body: [
+          'Learn with Danish is a free interview-prep site for the MERN and PERN stack, written in simple English. It has nine guides — JavaScript, TypeScript, React, Next.js, Node.js, Express.js, MongoDB, PostgreSQL and Docker — and every guide has topics to read and the questions interviewers actually ask. Some also have hands-on challenges, a quiz, diagrams, a cheat sheet, live demos or the SQL query lab.',
+          'It started as my own notes. When I prepared for interviews, most resources were either too long or full of hard words, so I wrote my own explanations in plain English, with diagrams and real interview questions. The site is those notes, cleaned up and shared for free.',
+        ],
+      },
+      {
+        heading: 'Plain HTML first',
+        body: [
+          'The site is built with Astro, so every page reaches the browser as plain HTML. JavaScript only adds the extras on top: progress tracking, search, copy buttons, the mock interview, interactive diagrams and the query lab. Reading a topic never waits on a script.',
+          'Each topic has its own page and URL — /docker/images-and-layers, for example — rather than living as a section of one long guide page. That way every topic can be linked, shared and found in search on its own, and each page carries its own title, description, canonical link, social preview tags and JSON-LD naming me as the author. The sitemap is rebuilt on every build.',
+        ],
+      },
+      {
+        heading: 'Content as Markdown',
+        body: [
+          'All of the writing lives in Markdown files, one per topic, with each guide’s interview questions, diagrams, cheat sheet and challenges in files of their own and the quiz as JSON. Diagrams are inline SVG, so they stay sharp at any size and follow the site’s theme.',
+          'Custom Markdown plugins turn plain syntax into the site’s components — callouts, question-and-answer cards and tables — so writing a new topic is just writing Markdown, and the layout stays consistent across all nine guides.',
+        ],
+      },
+      {
+        heading: 'A real PostgreSQL in the browser',
+        body: [
+          'The PostgreSQL guide comes with a query lab: a real PostgreSQL database compiled to WebAssembly with PGlite, running entirely in the browser. Nothing is sent to a server. It loads sample tables — departments, employees, customers, products with a JSONB column, orders and more — so you can practise joins, window functions, EXPLAIN ANALYZE, CREATE INDEX or BEGIN / ROLLBACK on real data, and reset the database whenever you break it.',
+          'Alongside the playground are 15 challenges. Your query’s result is compared with the expected result: column names do not matter, and row order only matters when the task says the result should be ordered — so a correct answer written differently from the model solution still passes.',
+        ],
+      },
+      {
+        heading: 'Hosting',
+        body: [
+          'Every push to main is deployed by Vercel, which detects Astro and runs the build. Clean URLs and security headers are set in vercel.json, and the fonts are self-hosted and cached for a year.',
+        ],
+      },
+    ],
+    order: 4,
+    publishStatus: 'published',
+    deployStatus: 'live',
+  },
 ]
 
 async function seed() {

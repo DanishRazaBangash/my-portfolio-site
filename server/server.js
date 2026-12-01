@@ -393,7 +393,7 @@ if (isProd) {
       meta.title       = `Projects by ${SITE} — AI, RAG & Full-Stack Builds`
       // Under ~160 chars so Google renders it whole. client/src/pages/Projects.jsx
       // derives this the same way — the two copies must not drift.
-      meta.description = `${publishedProjects.length} shipped products by ${SITE} — an AI chatbot platform, an AI football companion, a 21-tool developer toolbox and an AI-agent ticketing app.`
+      meta.description = `${publishedProjects.length} shipped products by ${SITE} — an AI chatbot platform, an AI football app, a 21-tool dev toolbox, an AI ticketing app and an interview-prep site.`
       meta.extraHead   = ldScript(projectsIndexGraph(publishedProjects, {
         ...SCHEMA_IDS,
         title: meta.title,
