@@ -38,6 +38,20 @@ export function projectNode(p, { domain, personId }, { detailed = false } = {}) 
     author: { '@id': personId },
     creator: { '@id': personId },
   }
+
+  // applicationCategory/operatingSystem/offers only mean anything for something
+  // you can go and run. A source-only entry gets none of them.
+  //
+  // These go on the identifying subset too, not just the detail page: Google
+  // validates every WebApplication node it finds as a Software App, wherever it
+  // appears, and rejects one carrying fewer than two of offers /
+  // applicationCategory / operatingSystem / aggregateRating. Without them, the
+  // home page and /projects reported every project as an invalid item.
+  if (p.schemaType === 'WebApplication') {
+    node.applicationCategory = p.appCategory
+    node.operatingSystem = 'Web'
+    node.offers = { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
+  }
   if (!detailed) return node
 
   const image = p.screenshot.startsWith('http') ? p.screenshot : `${domain}${p.screenshot}`
@@ -50,14 +64,6 @@ export function projectNode(p, { domain, personId }, { detailed = false } = {}) 
   node.sameAs = [p.liveUrl, p.githubUrl].filter(Boolean)
   if (p.githubUrl) node.codeRepository = p.githubUrl
   if (p.tech?.length) node.keywords = p.tech.join(', ')
-
-  // applicationCategory/operatingSystem/offers only mean anything for something
-  // you can go and run. A source-only entry gets none of them.
-  if (p.schemaType === 'WebApplication') {
-    node.applicationCategory = p.appCategory
-    node.operatingSystem = 'Web'
-    node.offers = { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
-  }
   return node
 }
 
